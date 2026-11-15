@@ -182,6 +182,7 @@ class Message {
         WMBusPacketMessageID = 123,
         VDL2Frame = 124,
         SubGhzChatPacket = 125,
+        SathackConfigure = 126,
         MAX
     };
 
@@ -1937,6 +1938,29 @@ class StreamTXConfigurationMessage : public Message {
 
     uint32_t deviation = 60000;  // used in 2fsk
     uint8_t mode = 0;            // am = 0, 2fsk = 1
+};
+
+/* SatHack B0.3: configure the proc_sathack baseband (M4). */
+class SathackConfigureMessage : public Message {
+   public:
+    constexpr SathackConfigureMessage(
+        uint32_t samples_per_bit,
+        uint32_t deviation_hz,
+        uint8_t mod,
+        uint32_t stream_length_bits,
+        uint32_t progress_notice)
+        : Message{ID::SathackConfigure},
+          samples_per_bit{samples_per_bit},
+          deviation_hz{deviation_hz},
+          mod{mod},
+          stream_length_bits{stream_length_bits},
+          progress_notice{progress_notice} {}
+
+    uint32_t samples_per_bit;  // at 2.28 Msps
+    uint32_t deviation_hz;     // GFSK
+    uint8_t mod;               // sathack::Mod
+    uint32_t stream_length_bits;
+    uint32_t progress_notice;  // TXProgress every N bits
 };
 
 class RTTYDataMessage : public Message {

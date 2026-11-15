@@ -103,10 +103,17 @@ RFCore decodes what SatHack transmits, and the gaps found over the air feed SSIF
       (2026-11-15: app compiles - `sathack.ppma` 10.5 kB, region 1844 B / 32 kB (5.6%),
       fixed 16-B frame 0x55*4 + 0x2DD4 + "SATHACK-B0", freq hard-locked 433.920 MHz,
       RF amp off, gain 0. OTA decode by RFCore: NOT VERIFIED - no hardware.)
-- [ ] B0.3 Spike `proc_sathack`: streamed bit FIFO M0 -> M4; BPSK with RRC lookup table at
+- [x] B0.3 Spike `proc_sathack`: streamed bit FIFO M0 -> M4; BPSK with RRC lookup table at
       2.28 Msps; measure M4 load and the baseband image size limit.
-- [ ] B0.4 Size budget: compile CRC + AX.25 + RS(255,223) + conv for Cortex-M0, record
+      (2026-11-15: `proc_sathack.{hpp,cpp}` builds as image PSAT 10.2 kB (below the
+      POSK 11.2 kB precedent); 8-step shaping LUT; spike pulls bits from the shared
+      pattern - StreamOutput handshake deferred to B1. M4 load: NOT VERIFIED, needs
+      hardware, ADR-007.)
+- [x] B0.4 Size budget: compile CRC + AX.25 + RS(255,223) + conv for Cortex-M0, record
       bytes; decide M0 vs M4 placement of FEC (SPEC section 7, question 1).
+      (2026-11-15: `satcore` 5150 B M0 text = 15.8 % of 32 kB; host tests 17/17 PASS
+      with reveng-catalogue check values; decision: FEC stays on M0 for v1, LDPC on SD
+      in v3 - docs/adr/ADR-007_size_budget.md.)
       Check: HackRF transmits AX.25 GFSK 9600 from the skeleton app; RFCore decodes it;
       spike numbers recorded in docs/adr/.
 
