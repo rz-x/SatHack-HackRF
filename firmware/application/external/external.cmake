@@ -356,6 +356,10 @@ set(EXTCPPSRC
 	external/kiss_tnc/main.cpp
 	external/kiss_tnc/ui_kiss_tnc.cpp
 
+	#sathack
+	external/sathack/main.cpp
+	external/sathack/ui_sathack.cpp
+
 	#fpv_detect
 	external/fpv_detect/main.cpp
 	external/fpv_detect/ui_fpv_detect.cpp
@@ -529,6 +533,7 @@ set(EXTAPPLIST
 	flex_tx
 	time_sink
 	kiss_tnc
+	sathack
 	p25_tx
 	two_tone_pager
 	two_tone_rx
