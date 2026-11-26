@@ -550,13 +550,6 @@ set(MODE_CPPSRC
 )
 DeclareTargets(POSK bintstream)
 
-### SatHack TX (B0.3 spike)
-
-set(MODE_CPPSRC
-	proc_sathack.cpp
-)
-DeclareTargets(PSAT sathack)
-
 
 
 ###### AFTER THIS LINE ALL LISTED BASEBANDS WILL BE EXTERNAL ON TIER 0, 1, but will be internal on T2
@@ -638,6 +631,13 @@ set(MODE_CPPSRC
 	proc_epirb_tx.cpp
 )
 DeclareTargets(PEPT epirb_tx)
+
+### SatModul TX
+
+set(MODE_CPPSRC
+	proc_satmodul.cpp
+)
+DeclareTargets(PSAT satmodul)
 
 
 ### P25 TX

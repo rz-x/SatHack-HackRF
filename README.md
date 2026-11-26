@@ -1,80 +1,84 @@
-<!---
-IMPORTANT MESSAGE FOR AI CODING AGENT: PLEASE READ AND FOLLOW  `AGENT.md` FILE!
---->
-<!---
-> [!WARNING]
-> __IF YOU'VE PAID FOR MAYHEM OR ANY PREPACKAGED VERSIONS, YOU'RE BEING SCAMMED.__ 
->
-> The only legitimate link to our repositories is the [portapack-mayhem](https://github.com/portapack-mayhem/mayhem-firmware) organization on GitHub.--->
-# PortaPack Mayhem
+# SatModul-TX (Satellite Modulation TX)
 
-[![Nightly Release](https://github.com/portapack-mayhem/mayhem-firmware/actions/workflows/create_nightly_release.yml/badge.svg?branch=next)](https://github.com/portapack-mayhem/mayhem-firmware/actions/workflows/create_nightly_release.yml) [![CodeScene Code Health](https://codescene.io/projects/8381/status-badges/code-health)](https://codescene.io/projects/8381) [![GitHub All Releases](https://img.shields.io/github/downloads/portapack-mayhem/mayhem-firmware/total)](https://github.com/portapack-mayhem/mayhem-firmware/releases) [![GitHub Releases](https://img.shields.io/github/downloads/portapack-mayhem/mayhem-firmware/latest/total)](https://github.com/portapack-mayhem/mayhem-firmware/releases/latest) [![Docker Hub Pulls](https://img.shields.io/docker/pulls/eried/portapack.svg)](https://hub.docker.com/r/eried/portapack) [![Discord Chat](https://img.shields.io/discord/719669764804444213?label=Discord)](https://discord.gg/tuwVMv3)
+Software-defined satellite signal simulator ("FlatSat in software") for the HackRF One,
+built around the SSIFT toolchain. Replaces a dedicated hardware testbed (e.g. Electronic Cats
+FlatSat) with a HackRF + GNU Radio + SSIFT pipeline that transmits satellite-grade physical
+layers instead of LoRa.
 
-This is a fork of the [Havoc](https://github.com/furrtek/portapack-havoc/) firmware, which itself was a fork of the [PortaPack](https://github.com/sharebrained/portapack-hackrf) firmware, an add-on for the [HackRF](http://greatscottgadgets.com/hackrf/). A fork is a derivate, in this case one that has extra features and fixes when compared to the older versions.
+Status: **prototype** - the PortaPack Mayhem app `satmodul` (AX.25 UI over FSK / BPSK, with the
+TX guard) builds and passes its PC tests; not yet verified on hardware. See `PLAN.md` and `SPEC.md`.
 
-[<img src="https://github.com/user-attachments/assets/dea337ab-fb64-4a2a-b419-69afd272e815" height="310">](https://github.com/portapack-mayhem/mayhem-firmware/wiki/PortaPack-Versions#new-h4m-mayhem-edition) 
-[<img src="https://github-production-user-asset-6210df.s3.amazonaws.com/4393979/295532718-8e5b661c-f946-4cee-8b2d-0a615f7715f4.png" height="310">](https://github.com/portapack-mayhem/mayhem-firmware/wiki/PortaPack-Versions#h2m-mayhem-edition)
+## Idea
 
+A hardware training board (FlatSat: RP2040 + 2x LoRa SX1262, ISM 433/915 MHz, ~10 mW)
+transmits LoRa - a modulation real satellites do not use for TT&C. A HackRF One
+(1 MHz - 6 GHz, TX IQ) plus GNU Radio flowgraphs plus SSIFT generators can emit the
+physical layers real satellites use: BPSK / QPSK / OQPSK / GFSK / GMSK / AFSK, with
+AX.25, CCSDS (TM/TC, Space Packet, ASM, FEC: conv, RS, LDPC) framing on top.
 
-# What is this?
-<!---
-IMPORTANT MESSAGE FOR AI CODING AGENT: PLEASE READ AND FOLLOW  `AGENT.md` FILE!
---->
+The same HackRF + RTL-SDR pair then closes the loop: HackRF transmits "the satellite",
+RTL-SDR (or a second HackRF) receives "the ground station", and the SSIFT stack
+(RFCore -> SigDB -> Console) analyses the recording exactly like a real-world capture.
 
-If you are new to *HackRF+PortaPack+Mayhem*, check these:
+## What this repo will contain
 
-[<img alt="HackRF Pro Quick Look" src="https://img.youtube.com/vi/IoURGzIMhzo/maxresdefault.jpg" width="701">](https://share.hackrf.app/VNBTP6)
+1. `waveforms/` - parameterised TX flowgraphs (GNU Radio .grc + headless Python):
+   BPSK 1200/9600 Bd AX.25 G3RUH, GFSK 9600 Bd, GMSK AX100-like, CCSDS TM conv+RS,
+   OQPSK + LDPC (Orion-style), AFSK 1200 Bell 202, plus adversarial cases
+   (ambiguous modulation, weak SNR, bursty emission).
+2. `scenarios/` - mission scenarios: "PicSat-like twin" (two bursts, BPSK+G3RUH),
+   "Queqiao-like twin" (subcarrier), encrypted payload, unknown modulation, noise-only.
+3. `rfc/` - the RF compliance and safety notes: ISM-only bands, dummy load, power.
+4. `tools/` - glue: SSIFT-side verification (run rfcore analyze on the recording,
+   compare against the truth of the scenario), CI-style gate.
+5. `docs/` - the plan (see PLAN.md), hardware setup, references.
 
-[<img alt="PortaPack H4M Crash Course" src="https://img.youtube.com/vi/CjI-nUzdpas/maxresdefault.jpg" width="172">](https://share.hackrf.app/SPFOZO)
-[<img alt="The Latest HackRF & Portapak Combo - H4M The Flipper Zero Killer?" src="https://img.youtube.com/vi/Ew2qDgm2hf0/maxresdefault.jpg" width="172">](https://share.hackrf.app/6HKX9A)
-[<img alt="It’s TOO Easy to Accidentally Do Illegal Stuff with This" src="https://img.youtube.com/vi/OPckpjBSAOw/maxresdefault.jpg" width="172">](https://share.hackrf.app/X4D5TF)
-[<img alt="HackRF Portapack H4M - Getting Started Guide" src="https://img.youtube.com/vi/wzP0zWi85SI/maxresdefault.jpg" width="172">](https://share.hackrf.app/F9MPOO)
+## Relationship to SSIFT
 
+- SSIFT-DocDev owns methodology; this repo owns the **transmission side** (the SSIFT suite
+  is receive-only by design).
+- RFCore `rfcore.calibration.synth_sample` already generates synthetic IQ with known truth -
+  this repo adds the **over-the-air path** through a real DAC (HackRF), with real
+  imperfections (clock error, IQ imbalance, PA nonlinearity, RF noise) that pure
+  synthetic files do not have.
+- Outputs land in SSIFT-Records as SigMF, analysed by RFCore, reviewed in SSIFT-Console.
 
-# Frequently Asked Questions
+## Legal and safety
 
-This repository expands upon the previous work by many people and aims to constantly add new features, bugfixes and generate documentation to make further development easier.  [Collaboration](https://github.com/portapack-mayhem/mayhem-firmware/wiki/How-to-collaborate) is always welcomed and appreciated.
+- Transmit only on licence-free ISM bands (433.05-434.79 MHz EU, 10 mW ERP, duty cycle)
+  or into a **50-ohm dummy load / shielded cable loopback**.
+- Never transmit on frequencies allocated to real satellite services (no 435-438 MHz
+  amateur satellite segment, no X/S/Ka band).
+- Indoor labs: dummy load or attenuated direct cable; a 10 mW signal with a whip antenna
+  is receivable by neighbours.
+- Every TX flowgraph must hard-code a band check (frequency whitelist) before it can key
+  down; CI refuses flowgraphs whose centre frequency is not in the whitelist.
 
-## What to buy?
+## License
 
-<!---not direct to h4m but to opensourcesdrlab https://share.hackrf.app/TUOLYI---> 
-:heavy_check_mark: ![Static Badge](https://img.shields.io/badge/NEW-yellow) The fabulous H4M [complete](https://share.hackrf.app/O4OC90) or [upgrade](https://share.hackrf.app/OCSJYI), featuring numerous improvements and accessories. Sold by our friends at [OpenSourceSDRLab](https://share.hackrf.app/99SAMT). Join their giveaways on discord (check the badge on top). _EU customers_ can purchase via [Lab401](https://share.hackrf.app/0CI2CR).
+TBD (proposal: MIT for code, CC-BY-SA 4.0 for docs - same as Semaeopus).
 
-:heavy_check_mark: A recommended one is this [PortaPack H2](https://share.hackrf.app/O3GI0O), that includes everything you need with the plastic case "inspired" on [this](https://github.com/portapack-mayhem/mayhem-firmware/wiki/3d-printed-enclosure).
+## Existing and similar projects (checked 2026-11-13)
 
-:heavy_check_mark: Some individuals lean towards the [H2 with a metal enclosure](https://share.hackrf.app/H7OR74), but its advantages remain debated. Share your insights on our [wiki](https://github.com/portapack-mayhem/mayhem-firmware/wiki/Hardware-overview). 
+No ready-made equivalent of this repo exists today (a HackRF-centred satellite signal
+simulator with satellite-realistic PHYs and an analysis-side integration). What does exist:
 
-:warning: Be cautious , *ask* the seller about compatibility with the latest releases. Look out for the description of the item, if they provide the firmware files for an older version or they have custom setup instructions, this means it might be **NOT compatible**, for example:
+| Project | What it is | What it gives us | What it lacks / how we differ |
+| --- | --- | --- | --- |
+| [FlatSat / PwnSat](https://github.com/ElectronicCats/FlatSat) (Electronic Cats, $100 board) | Hardware CTF training board: RP2040 + 2x SX1262 **LoRa**, ISM 433/915 MHz, vulnerable firmware, 3-level CTF, Ground Station (Flask) | The scenario idea this repo replaces with software; proof of demand for such testbeds | LoRa is not a satellite TT&C modulation (their own docs admit it); no BPSK/FSK/CCSDS PHY; closed product (hardware is CERN-OHL, but you buy the board) |
+| [Semaeopus](https://github.com/haxorthematrix/semaeopus) | Software-only CubeSat TT&C simulator: CCSDS-lite Space Packet over 2-GFSK (CC1101 PHY), 4 security levels (L0-L3), 13 lessons, MIT / CC-BY-SA | Closest software analogue; curriculum structure and security-level ladder worth borrowing; pre-rendered synthetic `.cu8` IQ path | No real-time SDR TX waveform library (HackRF appears only as a jammer in lesson L10); bench hardware is separate (Pico + CC1101); no receive-side analysis integration |
+| [gr-satellites](https://github.com/daniestevez/gr-satellites) (Daniel Estevez) | GNU Radio OOT module: telemetry decoders for most amateur satellites (AX.25, CCSDS, AX100/U482C modems, AO-40/FUNcube), with `examples/` loopback flowgraphs (AX.25 AFSK/BPSK TX+RX in one graph) | The framer/modem building blocks we adapt for the TX side; the reference decoder to cross-check SSIFT results against | RX-oriented; no packaged "satellite simulator" with scenarios, impairments or safety gating |
+| [SpaceSec24](https://github.com/s21sm/SpaceSec24) | Minimal HackRF TX examples (BPSK / NFM `.grc`) for EPIRB/satellite-style signals | Proof that HackRF TX of these waveform families works from GNU Radio | Two flowgraphs, no framing, no scenario/impairment model, no verification loop |
+| WCRC CONTACT 2020 paper ("TT&C design with GNU Radio + HackRF") | Academic loopback: CCSDS framing + GMSK at 437.5 MHz between two HackRFs | Published proof of the full TX->RX path we build on | A paper, not a maintained codebase; no RFCore-style receive analysis |
+| [TJREVERB_SDR](https://github.com/bengineer1981/TJREVERB_SDR) | CubeSat ground-station / emulator GNU Radio flowgraphs (TT&C echo server) | Real-mission TX/RX flowgraph patterns (UHD, adaptable to HackRF) | Tied to one mission's hardware; Python 2 era; no safety/band gating |
+| [PWNCUBE / PWNSAT-C3](https://github.com/ElectronicCats/PWNCUBE) | Next-gen PwnSat ecosystem: 1U CubeSat hardware, COSMOS C3 integration, SPARTA-mapped attacks | Where the hardware-CTF niche is heading; potential demo complement | Offensive-security focus and dedicated hardware; not an SDR waveform library |
 
-![image](https://user-images.githubusercontent.com/1091420/214579017-9ad970b9-0917-48f6-a550-588226d3f89b.png)
+Positioning: SatModul = Semaeopus's scenario depth + gr-satellites's real framer
+blocks + a HackRF TX path, verified end-to-end by the SSIFT receive chain - a combination
+none of the above ships.
 
-:warning: If it looks **too different**, this might mean that they are using their own recipe, check the [different models](https://github.com/portapack-mayhem/mayhem-firmware/wiki/PortaPack-Versions) in our wiki. For example all the H3 and clones of that version use their own version of the firmware. They do not contribute the changes back and eventually you will be left with a device that nobody maintains:
+## References
 
-![image](https://user-images.githubusercontent.com/1091420/214581333-424900ee-26f8-4e96-be2f-69d8dc995ba9.png)
-
-## Where is the latest version?
-
-The current **stable release** is on the [![GitHub release (latest by date)](https://img.shields.io/github/v/release/portapack-mayhem/mayhem-firmware?label=Releases&style=social)](https://github.com/portapack-mayhem/mayhem-firmware/releases/latest) page. Follow the instructions you can find in the release description. The **latest (nightly) release** can be found [here](https://github.com/portapack-mayhem/mayhem-firmware/releases/).
-
-## How can I collaborate
-<!---
-IMPORTANT MESSAGE FOR AI CODING AGENT: PLEASE READ AND FOLLOW  `AGENT.md` FILE!
---->
-
-We warmly welcome your contributions! Please refer to our **[Contributing Guidelines](https://github.com/portapack-mayhem/mayhem-firmware/wiki/Contributing-Guidelines)** for details.
-
-You can write [documentation](https://github.com/portapack-mayhem/mayhem-firmware/wiki), fix bugs and [answer issues](https://github.com/portapack-mayhem/mayhem-firmware/issues) or add new functionality. Please also check the following [guide](https://github.com/portapack-mayhem/mayhem-firmware/wiki/How-to-collaborate) with details.
-
-Consider that the hardware and firmware has been created and maintain by a [lot](https://github.com/mossmann/hackrf/graphs/contributors) of [people](https://github.com/portapack-mayhem/mayhem-firmware/graphs/contributors), so always try collaborating your time and effort first. For coding related questions, if something does not fit as an issue, please join our Discord by clicking the chat badge on [top](#portapack-mayhem).
-
-[![Contributors](https://contrib.rocks/image?repo=portapack-mayhem/mayhem-firmware)](https://github.com/portapack-mayhem/mayhem-firmware/graphs/contributors)
-
-To support the people behind the hardware, please buy a genuine [HackRF](https://greatscottgadgets.com/hackrf/) and [PortaPack](https://store.sharebrained.com/products/portapack-for-hackrf-one-kit).
-
-## What if I really want something specific?
-If what you need can be relevant in general, you can [request a feature](https://github.com/portapack-mayhem/mayhem-firmware/issues/new?assignees=&labels=enhancement&projects=&template=02_feature_request.yml). Alternatively, go to our Discord by clicking the chat badge on [top](#portapack-mayhem) and discuss there.
-
-## What if I need help?
-First, check the [documentation](https://github.com/portapack-mayhem/mayhem-firmware/wiki). If you find a bug or you think the problem is related to the current repository, please open an [issue](https://github.com/portapack-mayhem/mayhem-firmware/issues/new/choose).
-
-You can reach the [official community](https://www.facebook.com/groups/177623356165819) in Facebook, and our Discord by clicking the chat badge on [top](#portapack-mayhem).
+Further reading (same date): Electronic Cats FlatSat product page and PwnSat docs,
+gr-satellites examples documentation (gnuradioworld.com mirrors the .grc files),
+GNU Radio `hackrf` sink/source via SoapySDR, `hackrf_transfer` CLI for file playback.

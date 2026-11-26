@@ -3,7 +3,7 @@
 Status: draft A0.1 (2026-11-15). Companion to `PLAN.md` (Track A, phase A0) and `SPEC.md`
 section 5 (region table). Working language: English.
 
-SatHack is a **lab tool**. The safe path is the default path: transmit into a cable or a
+SatModul is a **lab tool**. The safe path is the default path: transmit into a cable or a
 dummy load, never into the air, unless the operator deliberately selects bench mode and
 stays inside the region table.
 
@@ -59,8 +59,12 @@ source, or the row ships disabled in the firmware):
 | EU433-NB | 434.04-434.79 MHz, 10 mW ERP, <= 25 kHz | ERC 70-03 Annex 1, item g3 | CHECKED against the March 2024 edition |
 | EU868 | 868.0-868.6 MHz, 25 mW ERP, duty <= 1 % | ERC 70-03 Annex 1, item h1.5 | CHECKED against the March 2024 edition |
 | EU869 | 869.4-869.65 MHz, 500 mW ERP (app cap 10 mW) | ERC 70-03 Annex 1, item h3 (sub-band 869.4-869.65) | SECONDARY SOURCES - verify before enabling |
-| US915 | 902-928 MHz, field strength 50 mV/m at 3 m | 47 CFR 15.249 (eCFR, current) | FROM MEMORY - verify before enabling |
-| US433 | 433.92 MHz, periodic/intermittent only | 47 CFR 15.231 | VERIFY; ships disabled (not usable for a beacon) |
+| US915 | 902-928 MHz, 50 mV/m at 3 m (= 0.75 mW EIRP), any modulation | 47 CFR 15.249(a) | CHECKED 2026-11-16 (LII copy of the CFR; ecfr.gov blocks scripted access) |
+| US2400 | 2400-2483.5 MHz, 50 mV/m at 3 m | 47 CFR 15.249(a) | CHECKED 2026-11-16 |
+| US433 | 433.05-434.79 MHz, 4400 uV/m at 3 m (= 5.8 uW EIRP); each TX <= 1 s, silence >= 30 x TX and >= 10 s; bandwidth <= 0.25 % | 47 CFR 15.231(e), (c) | CHECKED 2026-11-16 |
+| CA915 | 902-928 MHz, 50 mV/m at 3 m | ISED RSS-210 Issue 11 (2024-06-25), B.10, table B2 | CHECKED 2026-11-16 against the ISED PDF |
+| CA2400 | 2400-2483.5 MHz, 50 mV/m at 3 m | RSS-210 Issue 11, B.10, table B2 | CHECKED 2026-11-16 |
+| CA433 | 433.05-434.79 MHz, same numbers as US433 | RSS-210 Issue 11, A.1.4, A.1.5, table A2 | CHECKED 2026-11-16 |
 | AU915 | 915-928 MHz, digital modulation classes | ACMA LIPD class licence (current) | SECONDARY SOURCES - verify before enabling |
 | AU433 | 433.05-434.79 MHz, 25 mW EIRP | ACMA LIPD class licence | FROM MEMORY - verify before enabling |
 | JP920 | 920.5-923.5 MHz, 1/20/250 mW, carrier sense mandatory | ARIB STD-T108 | SECONDARY SOURCES; app has no LBT -> cable only, ships disabled |
@@ -72,7 +76,18 @@ Notes:
 
 - ERC 70-03 is re-issued with amendments; verify the **current** edition at
   <https://www.ecodocdb.cept.org> (document ERC/REC 70-03), not a cached copy.
-- 47 CFR parts are checked at <https://www.ecfr.gov> (parts 15.231, 15.249).
+- 47 CFR parts are checked at <https://www.ecfr.gov> (parts 15.231, 15.249). Canada:
+  RSS-210 at <https://ised-isde.canada.ca> (current: Issue 11).
+- US / Canada limits are field strengths, not powers. Conversion used in the table:
+  EIRP = (E x 3 m)^2 / 30, so 50 mV/m is 0.75 mW EIRP (0.45 mW ERP) and 4400 uV/m is
+  5.8 uW EIRP. Both are far below the 1 mW bench cap, so in these regions the cap that
+  counts is the region row, and only a measured output-power table (A0.5) can show that
+  a given gain setting meets it. Until then: cable, or TX gain 0 with a small antenna.
+- 433 MHz in the US and Canada is not a general data band. 15.231(a) / RSS-210 A.1.2 allow
+  control signals only; "any type of operation" needs paragraph (e) / A.1.5, which is what
+  the `US433` / `CA433` rows implement (1 s bursts, long silence, lower field strength).
+- The US 15.247 / RSS-247 rules (up to 1 W) need frequency hopping or >= 500 kHz digital
+  modulation. None of our waveforms qualify, so they are not in the table.
 - National tables inside CEPT differ (per-country implementations of 70-03); the Polish
   implementation for 433/868 (UKE / rozporzadzenie DSA-WB) allows the CEPT limits without
   individual notification. Verify the current Polish regulation before bench work in PL.
@@ -80,7 +95,7 @@ Notes:
   band and power fit - the risk statement below covers this.
 
 **Risk statement (cite in the app's first-start screen):** the HackRF is not a certified
-short-range device. Radiated operation is at the operator's own responsibility; SatHack
+short-range device. Radiated operation is at the operator's own responsibility; SatModul
 caps power at 1 mW ERP and locks bands to make the legal path the easy path, but cannot
 make the device conformant.
 

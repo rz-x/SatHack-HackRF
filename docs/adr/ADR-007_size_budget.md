@@ -1,6 +1,6 @@
-# ADR-007: SatHack size and CPU budget (B0.3 / B0.4 spike results)
+# ADR-007: SatModul size and CPU budget (B0.3 / B0.4 spike results)
 
-Date: 2026-11-15. Repo: `sathack-a0-b0` branch. Toolchain: `portapack-dev`
+Date: 2026-11-15. Repo: `satmodul-a0-b0` branch. Toolchain: `portapack-dev`
 container, GCC 9.2.1 (arm-none-eabi), Mayhem @ `7756e19`.
 
 ## Decision
@@ -13,7 +13,7 @@ container, GCC 9.2.1 (arm-none-eabi), Mayhem @ `7756e19`.
    of comparable apps (`aprs_tx`, `kiss_tnc`), UI v1 lands at 8-14 kB.
    **Fallback from SPEC section 7.1 (FEC to M4, split apps) is not needed
    for v1.**
-2. **`proc_sathack` baseband image is small and in family.**
+2. **`proc_satmodul` baseband image is small and in family.**
    `PSAT.bin` = 10.2 kB (`.text` 10.1 kB) vs `PFSK.bin` 8.9 kB (proc_fsk) and
    `POSK.bin` 11.2 kB (bintstream). The spike image adds: bit FIFO read
    (shared-memory pattern for the spike; StreamOutput handshake in B1),
@@ -56,9 +56,45 @@ fine on M0 (one pass per frame); the decoder never runs on the device in v1.
 
 ## Files
 
-- `firmware/application/external/sathack/satcore.{hpp,cpp}` - the library
-- `firmware/application/external/sathack/satcore_host_test.py` - 17/17 PASS
-- `firmware/baseband/proc_sathack.{hpp,cpp}` - the M4 spike image
-- `firmware/common/message.hpp` - `SathackConfigure = 126`
-- `firmware/common/spi_image.hpp` - `image_tag_sathack PSAT`
-- `firmware/baseband/CMakeLists.txt` - `DeclareTargets(PSAT sathack)`
+- `firmware/application/external/satmodul/satcore.{hpp,cpp}` - the library
+- `firmware/application/external/satmodul/satcore_host_test.py` - 17/17 PASS
+- `firmware/baseband/proc_satmodul.{hpp,cpp}` - the M4 spike image
+- `firmware/common/message.hpp` - `SatModulConfigure = 126`
+- `firmware/common/spi_image.hpp` - `image_tag_satmodul PSAT`
+- `firmware/baseband/CMakeLists.txt` - `DeclareTargets(PSAT satmodul)`
+
+## Revision 2026-11-15 (after the code review)
+
+The first measurement above is superseded. Its tool (`tools/size_budget_b04.py`)
+referred to a file that did not exist, so the 5150 B value could not be
+reproduced. The RS and convolutional encoders it measured were also wrong
+(RS: wrong generator polynomial; conv: wrong taps), and `satcore` was not part
+of the app build.
+
+Measured again with the corrected code, full firmware build in `portapack-dev`
+(make exit 0, `FLASH_TIER` 0):
+
+| Item | Size | Budget | Share |
+| --- | --- | --- | --- |
+| `satcore.o`, M0 `-Os` (CRC, AX.25 UI, HDLC + NRZ-I + G3RUH, RS(255,223) with dual basis, conv) | 1242 B | 32768 B | 3.8 % |
+| `satmodul` app region (UI + guard + region table + `satcore`) | 7344 B | 32768 B | 22.4 % |
+| `satmodul.ppma` (app + `PSAT` image) | 16.9 kB | - | - |
+| `PSAT.bin` (FSK / BPSK modulator) | 9.7 kB | - | - |
+| Base firmware flash left (HackRF One, 1 MB) | 14156 B | - | - |
+
+Changes to the decisions:
+
+- Decision 1 stays: FEC on the M0 fits with a large margin.
+- `PSAT` is now external on every flash tier (it is declared after the last
+  tier line in `firmware/baseband/CMakeLists.txt`). The only cost in the base
+  firmware is `baseband::set_satmodul_config()`.
+- The M4 load stays NOT VERIFIED (needs hardware). The hot loop has no
+  division and one table lookup more than `proc_fsk`.
+
+Checks that reproduce these results:
+
+- `python3 tools/size_budget_b04.py` - host test, then the M0 object size
+- `python3 firmware/application/external/satmodul/satcore_host_test.py` - 37 checks
+- `python3 tools/test_proc_satmodul.py` - 41 checks, modulator on the PC
+- `python3 tools/test_fw_guard.py` - firmware guard against the PC gate
+- `python3 tools/test_tx_gate.py` - PC gate refusals

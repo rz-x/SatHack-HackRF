@@ -119,7 +119,7 @@ MEMORY
     ram_external_app_lcd_gamma             (rwx) : org = 0xAE0E0000, len = 32k
     ram_external_app_subghz_chat           (rwx) : org = 0xAE0F0000, len = 32k
     ram_external_app_vdl2_rx               (rwx) : org = 0xAE100000, len = 32k
-    ram_external_app_sathack               (rwx) : org = 0xAE110000, len = 32k
+    ram_external_app_satmodul              (rwx) : org = 0xAE110000, len = 32k
 }
 
 SECTIONS
@@ -700,9 +700,9 @@ SECTIONS
         */external/vdl2_rx/*(*ui*external_app*vdl2_rx*);
     } > ram_external_app_vdl2_rx
 
-    .external_app_sathack : ALIGN(4) SUBALIGN(4)
+    .external_app_satmodul : ALIGN(4) SUBALIGN(4)
     {
-        KEEP(*(.external_app.app_sathack.application_information));
-        */external/sathack/*(*ui*external_app*sathack*);
-    } > ram_external_app_sathack
+        KEEP(*(.external_app.app_satmodul.application_information));
+        */external/satmodul/*(*ui*external_app*satmodul*);
+    } > ram_external_app_satmodul
 }

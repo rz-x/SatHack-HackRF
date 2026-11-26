@@ -1,4 +1,4 @@
-# HackRF-SatHack: development plan
+# SatModul: development plan
 
 Owner: radon. Working language: English (code + docs). Created 2026-11-13, revised 2026-11-15
 (rev. 3: product = PortaPack Mayhem app; functional detail in `SPEC.md`).
@@ -7,7 +7,7 @@ Every phase ends with a verification step; a task is DONE only when its check ra
 
 ## Goal
 
-**SatHack**: a PortaPack Mayhem application that makes a HackRF a handheld, low-power
+**SatModul**: a PortaPack Mayhem application that makes a HackRF a handheld, low-power
 satellite signal generator for security research and training. The user picks a profile or
 sets every PHY/link parameter, picks a payload (typed text, text file, image/binary), and
 the device transmits a satellite-realistic signal on a licence-free band (433 / 868 / 915 MHz
@@ -15,7 +15,7 @@ by region) or into a cable. `SPEC.md` defines modulations, framings, options, pr
 UI and the band guard rails.
 
 The SSIFT suite is the reference and the judge: RFCore generators give the test vectors,
-RFCore decodes what SatHack transmits, and the gaps found over the air feed SSIFT
+RFCore decodes what SatModul transmits, and the gaps found over the air feed SSIFT
 (R3 auto mode, R4, R5).
 
 ### Success metrics
@@ -48,7 +48,7 @@ RFCore decodes what SatHack transmits, and the gaps found over the air feed SSIF
   duty-cycle governor) that every key-down passes through.
 - **ADR-004 `satcore` is host-compilable C++** (no Mayhem headers): built into the app and
   into PC unit tests. This is how firmware logic gets tested without hardware.
-- **ADR-005 Own baseband image `proc_sathack`** with a streamed bit FIFO (the 512-byte
+- **ADR-005 Own baseband image `proc_satmodul`** with a streamed bit FIFO (the 512-byte
   shared buffer is smaller than one RS+conv frame) and LUT pulse shaping at 2.28 Msps.
 - **ADR-006 Licence:** firmware code GPL-3.0-or-later (Mayhem is GPL); PC tools MIT;
   docs CC-BY-SA 4.0.
@@ -93,19 +93,19 @@ RFCore decodes what SatHack transmits, and the gaps found over the air feed SSIF
 
 - [~] B0.1 Fork mayhem-firmware (pin the commit), build with the project's Docker toolchain,
       flash, run an unmodified external app from SD.
-      (2026-11-15: fork `rz-x/SatHack-HackRF` `next`@`7756e19`; Docker image
+      (2026-11-15: fork `rz-x/SatHack-HackRF` (to be renamed `SatModul-TX`) `next`@`7756e19`; Docker image
       `portapack-dev` built from `dockerfile`; full build OK - `build-pp/firmware/
       portapack-mayhem-firmware.bin` 1 MB + 306 `.ppma`, make exit 0. FLASH + flash:
       NOT RUN - no board connected. Submodule `hackrf` needed `git submodule update
       --init`.)
-- [~] B0.2 Hello-TX: skeleton external app `sathack` (+ `tier.txt` = 0, `external.cmake`,
+- [~] B0.2 Hello-TX: skeleton external app `satmodul` (+ `tier.txt` = 0, `external.cmake`,
       regenerated `.ld`) that sends fixed bits through the existing `proc_fsk`.
-      (2026-11-15: app compiles - `sathack.ppma` 10.5 kB, region 1844 B / 32 kB (5.6%),
-      fixed 16-B frame 0x55*4 + 0x2DD4 + "SATHACK-B0", freq hard-locked 433.920 MHz,
+      (2026-11-15: app compiles - `satmodul.ppma` 10.5 kB, region 1844 B / 32 kB (5.6%),
+      fixed 16-B frame 0x55*4 + 0x2DD4 + "SATMODUL-B0", freq hard-locked 433.920 MHz,
       RF amp off, gain 0. OTA decode by RFCore: NOT VERIFIED - no hardware.)
-- [x] B0.3 Spike `proc_sathack`: streamed bit FIFO M0 -> M4; BPSK with RRC lookup table at
+- [x] B0.3 Spike `proc_satmodul`: streamed bit FIFO M0 -> M4; BPSK with RRC lookup table at
       2.28 Msps; measure M4 load and the baseband image size limit.
-      (2026-11-15: `proc_sathack.{hpp,cpp}` builds as image PSAT 10.2 kB (below the
+      (2026-11-15: `proc_satmodul.{hpp,cpp}` builds as image PSAT 10.2 kB (below the
       POSK 11.2 kB precedent); 8-step shaping LUT; spike pulls bits from the shared
       pattern - StreamOutput handshake deferred to B1. M4 load: NOT VERIFIED, needs
       hardware, ADR-007.)
@@ -119,9 +119,20 @@ RFCore decodes what SatHack transmits, and the gaps found over the air feed SSIF
 
 ### Phase B1 - `satcore` v1 + app v1 (AX.25 family) `[ ]`
 
+- Review 2026-11-15 (second agent): the B0 code had defects that the B0 tests did not
+  find. Corrected and covered by tests: conv r=1/2 k=7 taps, RS(255,223) generator and
+  dual basis, 1-byte overflow in the AX.25 encoder, missing 2.28 Msps setting in the app,
+  BPSK that did not modulate, division by zero in `proc_satmodul`, RF amp switched on by
+  `tools/tx.py`. Present state: `satmodul` sends AX.25 UI frames (text payload) as FSK 1200,
+  FSK 9600 G3RUH, BPSK 1200, BPSK 9600 G3RUH through `PSAT`; firmware `tx_guard.hpp` reads
+  the region table generated from `rfc/regions.json`. Full firmware build: make exit 0.
+  Hardware: NOT VERIFIED. Numbers: docs/adr/ADR-007 (revision).
+  Done early from B1: B1.1 (no A1.3 vectors yet), part of B1.2 (FSK, BPSK; half-cosine
+  shaping, not Gaussian / RRC; no AFSK, CW), part of B1.4 (band lock, deny list, airtime
+  cap, duty account that restarts with the app; gain fixed at 0 dB, no calibration table).
 - [ ] B1.1 `satcore`: bit buffer, CRC engine (table-less, parametric), HDLC + AX.25 UI,
       NRZ-I, G3RUH; PC unit tests against A1.3 vectors.
-- [ ] B1.2 `proc_sathack` v1: 2-FSK/GFSK (BT table), AFSK over FM, BPSK/DBPSK (rect, RRC),
+- [ ] B1.2 `proc_satmodul` v1: 2-FSK/GFSK (BT table), AFSK over FM, BPSK/DBPSK (rect, RRC),
       CW; preamble, tail, burst patterns.
 - [ ] B1.3 UI v1: MAIN, PHY, LINK, DATA tabs (SPEC section 4); payload from keyboard, text
       file, binary + Base64, patterns; airtime and frame-count display.
@@ -137,7 +148,7 @@ RFCore decodes what SatHack transmits, and the gaps found over the air feed SSIF
 - [ ] B2.1 `satcore`: CCSDS TM/AOS frame, Space Packet, ASM, randomiser, FECF,
       RS(255,223) with interleave 1-5 and dual basis, conv r=1/2 k=7 + puncturing,
       Golay(24,12), AX100 modes 5/6.
-- [ ] B2.2 `proc_sathack`: GMSK/MSK, QPSK/OQPSK.
+- [ ] B2.2 `proc_satmodul`: GMSK/MSK, QPSK/OQPSK.
 - [ ] B2.3 LINK tab: CCSDS and AX100 field sets, validity rules.
 - [ ] B2.4 Channel knobs: Doppler pass profile, carrier and clock offset.
       Check: the v2 profiles pass metric 2; Doppler +-10 kHz pass decoded by RFCore or
@@ -180,7 +191,7 @@ RFCore decodes what SatHack transmits, and the gaps found over the air feed SSIF
   double at 868/915) vs the +-2 kHz RFCore calibration range: likely first SSIFT finding.
 - **Firmware churn:** `.ppma` is tied to one Mayhem version; pin and re-test per release.
 - **Scope:** v1 alone is a useful tool. Do not start B2 before B1 passes its check.
-- Repo naming: an empty repo `SatHack-HackRF` exists next to this one; delete it or pick one name.
+- Repo naming: decided 2026-11-16 - project SatModul, repository `SatModul-TX`, app shown as "Satellite Modulation TX" (menu: `SatModul TX`, Mayhem allows 15 characters).
 
 ## References
 

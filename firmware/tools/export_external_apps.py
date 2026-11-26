@@ -186,6 +186,12 @@ for external_image_prefix in sys.argv[5:]:
 	print(chunk_tag)
 	print("{}/../baseband/{}.bin".format(binary_dir, chunk_tag))
 	m4_image = read_image("{}/../baseband/{}.bin".format(binary_dir, chunk_tag))
+	# The loader checksums the app part and the baseband part separately, in
+	# 32-bit words. If the app part ends off a word boundary, the words of the
+	# baseband part no longer line up with the ones summed here and the app
+	# fails to start with "can't be read". Pad the app part to 4 bytes.
+	while (len(external_application_image) % 4) != 0:
+		external_application_image += b'\x00'
 	app_image_len = len(external_application_image)
 	external_application_image += m4_image
 

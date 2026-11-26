@@ -182,7 +182,7 @@ class Message {
         WMBusPacketMessageID = 123,
         VDL2Frame = 124,
         SubGhzChatPacket = 125,
-        SathackConfigure = 126,
+        SatModulConfigure = 126,
         MAX
     };
 
@@ -1940,27 +1940,46 @@ class StreamTXConfigurationMessage : public Message {
     uint8_t mode = 0;            // am = 0, 2fsk = 1
 };
 
-/* SatHack B0.3: configure the proc_sathack baseband (M4). */
-class SathackConfigureMessage : public Message {
+/* SatModul: start (or stop) the proc_satmodul baseband (M4).
+ * The bit stream is in shared_memory.bb_data, MSB first.
+ * stream_length_bits = 0 stops the transmission. */
+class SatModulConfigureMessage : public Message {
    public:
-    constexpr SathackConfigureMessage(
-        uint32_t samples_per_bit,
+    enum class Mod : uint8_t {
+        FSK = 0,      // rectangular 2-FSK; MSK when deviation = baud / 4
+        FSK_SHAPED,   // half-cosine frequency transitions
+        BPSK,         // rectangular
+        BPSK_SHAPED,  // half-cosine amplitude transitions
+        GFSK_BT05,    // Gaussian, BT 0.5; GMSK when deviation = baud / 4
+        GFSK_BT03,    // Gaussian, BT 0.3
+        AFSK,         // Bell 202 on FM: 1 = 1200 Hz, 0 = 2200 Hz
+        QPSK,         // bit pairs: first on I, second on Q
+        OQPSK,        // as QPSK, Q half a symbol late
+        CW,           // carrier on/off (Morse)
+        COUNT
+    };
+
+    constexpr SatModulConfigureMessage(
+        uint32_t baud,
         uint32_t deviation_hz,
         uint8_t mod,
         uint32_t stream_length_bits,
-        uint32_t progress_notice)
-        : Message{ID::SathackConfigure},
-          samples_per_bit{samples_per_bit},
+        uint32_t progress_notice,
+        uint16_t repeat = 1)
+        : Message{ID::SatModulConfigure},
+          baud{baud},
           deviation_hz{deviation_hz},
           mod{mod},
           stream_length_bits{stream_length_bits},
-          progress_notice{progress_notice} {}
+          progress_notice{progress_notice},
+          repeat{repeat} {}
 
-    uint32_t samples_per_bit;  // at 2.28 Msps
-    uint32_t deviation_hz;     // GFSK
-    uint8_t mod;               // sathack::Mod
+    uint32_t baud;          // bit rate
+    uint32_t deviation_hz;  // FSK family and AFSK (FM deviation)
+    uint8_t mod;            // Mod
     uint32_t stream_length_bits;
-    uint32_t progress_notice;  // TXProgress every N bits
+    uint32_t progress_notice;  // TXProgress every N bits, 0 = off
+    uint16_t repeat;           // play the buffer this many times back to back
 };
 
 class RTTYDataMessage : public Message {

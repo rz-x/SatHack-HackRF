@@ -1,8 +1,8 @@
-# SatHack: functional specification
+# SatModul: functional specification
 
 Status: draft 2026-11-15. Companion to `PLAN.md` (phases, checks) and `README.md` (context).
 
-SatHack is a PortaPack Mayhem application that turns a HackRF + PortaPack into a handheld,
+SatModul is a PortaPack Mayhem application that turns a HackRF + PortaPack into a handheld,
 low-power **satellite downlink/uplink signal generator** for research and training. It
 transmits a user payload through a satellite-realistic chain (payload -> packet -> frame ->
 FEC -> scrambler -> line code -> modulation) on licence-free bands or into a cable.
@@ -21,7 +21,7 @@ Two audiences, one app:
 | App type | External app (`.ppma`), built in-tree, loaded from SD | We keep a fork/branch of mayhem-firmware; `.ppma` matches one firmware version |
 | Internal vs external | Set by the build's flash size, not by the app. HackRF One (1 MB flash) = `FLASH_TIER` 0: every app is external. Internal is possible only on PortaRF (2 MB) and HackRF Pro | On HackRF One we are always external; the 32 kB limit applies. Internal builds are a bonus, not a way around the limit |
 | App code region (M0) | 32 kB per external app | UI + framing must fit; heavy tables go to the baseband image or SD |
-| Own baseband image (M4) | Supported (`m4_app_tag`, e.g. `epirb_tx` -> `PEPT`) | We ship `proc_sathack` |
+| Own baseband image (M4) | Supported (`m4_app_tag`, e.g. `epirb_tx` -> `PEPT`) | We ship `proc_satmodul` |
 | TX baseband rate | 2.28 Msps in `proc_fsk`, `proc_afsk`, `proc_bint_stream_tx` | Same rate; pulse shaping by lookup table, not by FIR per sample |
 | Shared bit buffer | `shared_memory.bb_data.data[512]` = 4096 bits | One RS(255,223)+conv frame is 4144 bits: we need a streamed bit FIFO (M0 refills on request) |
 | Precedents | `aprs_tx` (AFSK AX.25), `proc_fsk`, `epirb_tx` (OQPSK DSSS), `kiss_tnc`, `subghz_chat` | Every v1 building block has a working example in the tree |
@@ -45,13 +45,13 @@ payload -> [encode] -> [segment] -> [packet L3] -> frame L2 -> [CRC] -> [FEC] ->
 | Source | Detail |
 | --- | --- |
 | Keyboard | Short text, Mayhem `text_prompt`, up to 128 chars |
-| Text file | `.TXT` from SD (`/SATHACK/PAYLOADS/`) |
+| Text file | `.TXT` from SD (`/SATMODUL/PAYLOADS/`) |
 | Binary / image | Any file from SD; sent raw or Base64 (toggle; Base64 is default for images so that the receiver sees printable text) |
 | Pattern | PRBS-9 / PRBS-15, all-zero, all-one, 0x55, counter - for BER and sync tests |
 | Hex frame | Complete frame bytes from a `.HEX` file; the app adds only L1 (for crafted frames made on a PC) |
 
 Options: encoding (raw, Base64, hex-ASCII), chunk size (derived from frame length, override
-allowed), marker prefix (default `SATHACK:` + sequence number, makes OTA truth matching
+allowed), marker prefix (default `SATMODUL:` + sequence number, makes OTA truth matching
 trivial), repeat count, inter-frame gap, beacon period. The app shows frame count and
 airtime before TX. Size cap: 64 kB per transmission (at 9600 Bd: about 1 min).
 
@@ -126,14 +126,14 @@ All of it targets **your own receiver** on the bench. See section 5 for the guar
 
 ### 2.6 Truth log
 
-Each transmission appends a record to `/SATHACK/LOG/` on SD: profile name, every parameter,
+Each transmission appends a record to `/SATMODUL/LOG/` on SD: profile name, every parameter,
 frequency, gain, payload SHA-256 (or CRC-32 if SHA does not fit), the first frame in hex,
 frame count, active TEST knobs. `tools/truth_import.py` (PC) converts it to the RFCore
 truth format, so an OTA capture is judged by `rfcore analyze` against what was really sent.
 
 ## 3. Profiles
 
-A profile is a small text file on SD (`/SATHACK/PROFILES/*.TXT`, key=value, the Mayhem
+A profile is a small text file on SD (`/SATMODUL/PROFILES/*.TXT`, key=value, the Mayhem
 settings style). Built-in profiles come from SSIFT-SigDB; `tools/sigdb_export.py` (PC)
 generates them from the class and mission YAML, so the app and RFCore use the same names.
 
@@ -174,7 +174,7 @@ Tabs: **MAIN | PHY | LINK | DATA | TEST**. An enthusiast needs only MAIN.
 
 ```
 +--------------------------------+
-| SatHack                 [EU433]|   region badge
+| SatModul                 [EU433]|   region badge
 | Profile: bpsk-9600-ax25-g3ruh >|   list: built-in + USER-*
 | Freq:    433.920 MHz   ch 12  >|   only inside the region band
 | Mode:    CABLE  (-30 dBm est.)>|   CABLE / BENCH (<= 1 mW ERP)
@@ -210,7 +210,7 @@ Rules:
 
 ## 5. Bands, power and guard rails
 
-**Policy (decided 2026-11-15): SatHack is a lab tool.** It operates within the law, at low
+**Policy (decided 2026-11-15): SatModul is a lab tool.** It operates within the law, at low
 power, over short range. It is not for open-air or long-distance transmission.
 
 - Main mode: `CABLE` (HackRF -> attenuator -> receiver). No emission.
@@ -231,8 +231,9 @@ default is cable + attenuator. The user is responsible for the emission.
 | EU/CEPT `EU433-NB` | 434.04-434.79 MHz | 10 mW ERP, <= 25 kHz | none | ERC 70-03 g3 - checked |
 | EU/CEPT `EU868` | 868.0-868.6 MHz | 25 mW ERP | <= 1 % (no LBT in the app) | ERC 70-03 h1.5 - checked |
 | EU/CEPT `EU869` | 869.4-869.65 MHz | 500 mW ERP (app cap: 10 mW) | <= 10 % | secondary sources - verify |
-| US/CA `US915` | 902-928 MHz | about 50 mV/m at 3 m (roughly 0.75 mW EIRP) for narrowband; 15.247 needs FHSS or >= 500 kHz digital modulation, which our waveforms are not | none | 47 CFR 15.249 from memory - verify |
-| US `US433` | 433.92 MHz | field-strength limit, periodic/intermittent only (15.231); not usable for a beacon | strict | verify; ship disabled |
+| US `US915`, CA `CA915` | 902-928 MHz | 50 mV/m at 3 m (0.75 mW EIRP), any modulation | none | 47 CFR 15.249; RSS-210 Issue 11 B.10 - checked 2026-11-16 |
+| US `US2400`, CA `CA2400` | 2400-2483.5 MHz | 50 mV/m at 3 m (0.75 mW EIRP) | none | same - checked 2026-11-16 |
+| US `US433`, CA `CA433` | 433.05-434.79 MHz | 4400 uV/m at 3 m (5.8 uW EIRP), bandwidth <= 0.25 % | each TX <= 1 s, then silence >= 30 x TX and >= 10 s | 47 CFR 15.231(e); RSS-210 Issue 11 A.1.5 - checked 2026-11-16 |
 | AU/NZ `AU915` | 915-928 MHz | 1 W EIRP for digital modulation / FHSS classes; narrowband class unknown | - | secondary sources - verify (ACMA LIPD) |
 | AU/NZ `AU433` | 433.05-434.79 MHz | 25 mW EIRP | - | from memory - verify |
 | JP `JP920` | 920.5-923.5 MHz | 1 / 20 / 250 mW classes, carrier sense mandatory | LBT | ARIB STD-T108, secondary sources; the app has no LBT -> cable only |
@@ -283,5 +284,5 @@ of captured third-party signals, distress-beacon formats.
 2. LDPC on device or only as precomputed frames from the PC?
 3. Upstream: submit to mayhem-firmware (visibility, maintenance by the community) or keep a
    fork (freedom to add guard rails our way)? Upstream marks risky apps `tier 0`.
-4. Receive side on the device: a companion "SatHack RX" (AX.25/CCSDS monitor) is attractive
+4. Receive side on the device: a companion "SatModul RX" (AX.25/CCSDS monitor) is attractive
    for a two-PortaPack demo, but it is a second project. Not before v2.
